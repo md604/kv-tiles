@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KV Tiles Configurator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+  <script defer src="/vendor/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <header id="side-head">
+        <div id="brand">
+          <div id="logo">▦</div>
+          <div>
+            <h1>KV Tiles</h1>
+            <p>Bathroom tile grid configurator</p>
+          </div>
+        </div>
+        <div id="head-actions">
+          <button id="btn-add-wall" class="btn primary">＋ Add wall</button>
+          <button id="btn-tiles" class="btn">Tile types</button>
+        </div>
+      </header>
+
+      <section>
+        <h2>Walls <span id="wall-count" class="count"></span></h2>
+        <ul id="wall-list"></ul>
+      </section>
+
+      <section id="sec-props">
+        <h2>Selected wall</h2>
+        <div id="wall-props"></div>
+      </section>
+
+      <section id="sec-project">
+        <h2>Project</h2>
+        <div id="project-bar">
+          <div id="project-name-row" hidden>
+            <span class="p-name" id="project-name"></span>
+            <span class="p-dirty" id="project-dirty" hidden title="Unsaved changes">●</span>
+            <button id="btn-save-project-file" class="icon-btn save" aria-label="Save to the project file" title="Save current state to the project file (Ctrl+S)">💾</button>
+          </div>
+          <button id="btn-new-project" class="btn primary" hidden>＋ New project</button>
+        </div>
+        <div id="project-actions">
+          <button id="btn-export-project" class="btn" title="Download the project as a .json file">⭳ Export project</button>
+          <button id="btn-import-project" class="btn" title="Load a project .json file (Ctrl+O)">⭱ Import project</button>
+        </div>
+        <div id="draw-actions">
+          <button id="btn-export-pdf" class="btn" title="Vector PDF: one A4 page per wall, with all dimensions">⤓ PDF drawing</button>
+          <button id="btn-export-jpg" class="btn" title="One image per wall, with all dimensions">⤓ JPG drawing</button>
+        </div>
+        <input id="file-open" type="file" accept=".json,application/json" hidden>
+        <p class="hint small" id="project-hint"></p>
+      </section>
+
+      <footer id="hints">
+        <p><b>Mouse</b> — drag a wall to move it · drag the background to pan · scroll to zoom · click to select</p>
+        <p><b>Keys</b> — F fit view · arrows nudge (Shift = ×10 cm) · M measure tool · Ctrl+S save project file · Ctrl+O import file · Del removes wall · Esc deselect / exit measure</p>
+        <p><b>Measure</b> — ⌖ then drag between two points: the L-shape reads the horizontal and vertical distance (labels show exact endpoints)</p>
+      </footer>
+    </aside>
+
+    <main id="viewport">
+      <canvas id="grid" aria-hidden="true"></canvas>
+      <canvas id="gl"></canvas>
+      <canvas id="measure" aria-hidden="true"></canvas>
+      <div id="vignette"></div>
+      <div id="labels"></div>
+      <div id="hud">
+        <button id="hud-dims" class="hud-btn on" aria-label="Tile edge dimensions" title="Show the size of the tile parts adjacent to each wall side">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.4">
+            <path d="M2.5 4h10M2.5 2.6v2.8M12.5 2.6v2.8M2.5 11h10M2.5 9.6v2.8M12.5 9.6v2.8"/>
+          </svg>
+        </button>
+        <button id="hud-measure" class="hud-btn" aria-label="Measure tool (M)" title="Measure (M) — drag between two points to read the horizontal and vertical distance">⌖<span id="measure-badge" class="badge" hidden></span></button>
+        <button id="hud-fit" class="hud-btn" aria-label="Fit view" title="Fit view (F)">⤢</button>
+        <button id="hud-zin" class="hud-btn" aria-label="Zoom in" title="Zoom in">＋</button>
+        <button id="hud-zout" class="hud-btn" aria-label="Zoom out" title="Zoom out">−</button>
+        <select id="hud-snap" aria-label="Snapping when moving walls" title="Snapping when moving walls">
+          <option value="0">Snap off</option>
+          <option value="1">Snap 1 cm</option>
+          <option value="5" selected>Snap 5 cm</option>
+          <option value="10">Snap 10 cm</option>
+          <option value="25">Snap 25 cm</option>
+        </select>
+      </div>
+      <div id="cursor-pos" hidden>0, 0 cm</div>
+      <div id="empty-hint" hidden><div>No walls yet — click “＋ Add wall” to place your first wall.</div></div>
+    </main>
+  </div>
+
+  <dialog id="dlg-add-wall">
+    <form id="form-add-wall" novalidate>
+      <h3>Add a wall</h3>
+      <p class="hint small">Dimensions in centimetres. The wall is placed at the centre of the current view.</p>
+      <div class="field-grid two">
+        <label>Width (cm)<input id="wall-w" type="number" min="10" max="3000" step="1" value="300" required></label>
+        <label>Height (cm)<input id="wall-h" type="number" min="10" max="3000" step="1" value="250" required></label>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="btn-wall-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="btn-wall-create">Add wall</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-tiles">
+    <header class="dlg-head">
+      <h3>Tile types</h3>
+      <button class="icon-btn" id="btn-tiles-close" aria-label="Close tile types" title="Close">✕</button>
+    </header>
+    <p class="hint small">Preconfigured tile formats that walls can use. “Grout gap” is the joint between tiles, in millimetres.</p>
+    <div id="tile-list"></div>
+    <div class="dlg-actions">
+      <button class="btn" id="btn-tile-add">＋ Add tile type</button>
+      <button class="btn" id="btn-tiles-done">Done</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-new-project">
+    <form id="form-new-project" novalidate>
+      <h3>New project</h3>
+      <p class="hint small">The project keeps its own named file inside this browser storage. Use ⭳ Export project to keep a .json backup on disk. If a project with this name already exists, saving will overwrite its file.</p>
+      <div class="field-grid">
+        <label>Project name<input id="project-name-input" type="text" maxlength="40" value="My bathroom"></label>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="btn-project-cancel">Cancel</button>
+        <button type="submit" class="btn primary" id="btn-project-create">Create project</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/main.js"></script>
+  <div id="toast" hidden></div>
+</body>
+</html>

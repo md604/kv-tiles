@@ -1,0 +1,14 @@
+{
+  "name": "kv-tiles-configurator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "2D bathroom tile grid configurator (Node.js + vanilla JS + three.js)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "jspdf": "^4.2.1",
+    "three": "^0.187.0"
+  }
+}
